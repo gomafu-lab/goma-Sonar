@@ -41,8 +41,9 @@
 
 1. このリポジトリをGitHubにプッシュします。
 2. リポジトリの **Settings → Pages** を開きます。
-3. **Source** を「Deploy from a branch」にし、公開するブランチと「/ (root)」を選んで **Save** を押します。
-4. 数分後、同じ画面に出る `https://<ユーザー名>.github.io/<リポジトリ名>/` をスマホのChromeで開きます。
+3. **Source** を「GitHub Actions」にします。
+4. **Actions** タブで「GitHub Pagesへ公開」を選び、「Run workflow」を押します。以後は、対象ブランチへプッシュするたびに自動で公開されます(対象は `.github/workflows/pages.yml` の `branches` で変えられます)。
+5. 数分後、同じ画面に出る `https://<ユーザー名>.github.io/<リポジトリ名>/` をスマホのChromeで開きます。
 
 非公開リポジトリでPagesを使うには、対応する有料プランが必要です。公開したサイトは、通常は誰でも見られます。
 
