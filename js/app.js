@@ -3,6 +3,7 @@ import { SonarError, recordSonar, unsupportedReason } from './audio.js';
 import { simulateRecording } from './simulate.js';
 import { DEFAULT_SETTINGS, createStore } from './storage.js';
 import { drawChart } from './chart.js';
+import { createReport } from './diagnostics.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -32,6 +33,7 @@ const store = createStore(storage);
 let settings = store.loadSettings();
 let running = null; // 測定中の AbortController
 let lastResult = null;
+let lastCapture = null; // 診断データ用。直前の録音と条件
 
 const isDemo = () => $('demo').checked;
 const correction = () => store.loadCorrection(isDemo(), settings.channel);
@@ -69,6 +71,8 @@ function showDistance(text, unit, confidence, detail) {
 
 function clearResult(detail = '') {
   lastResult = null;
+  lastCapture = null;
+  $('diagnostics').hidden = true;
   showDistance('--', ' cm', null, detail);
   drawResult();
 }
@@ -107,6 +111,28 @@ function showResult(result) {
   if (result.backgroundStale) {
     showMessage('背景補正を使っていません', '背景を測った時と、周波数・チャープ長・サンプルレートのいずれかが違います。背景を測り直してください。');
   }
+}
+
+function renderDiagnostics() {
+  const { sampleRate, options, info, result } = lastCapture;
+  const db = (v) => `${(20 * Math.log10(v)).toFixed(0)}dB`;
+  $('diagnostics-summary').textContent = [
+    `${sideName()}スピーカー`, `音量${Math.round(info.volume * 100)}%`, `間隔${Number((options.spacing * 100).toFixed(1))}cm`,
+    `${sampleRate}Hz`, `最大入力${db(result.peak || 1e-6)}`,
+    `直接音${result.directRatio ? `+${db(result.directRatio)}` : 'なし'}`,
+    `平均${result.shotsUsed ?? 0}回`, `背景差引${result.backgroundUsed ? 'あり' : 'なし'}`,
+    `距離補正${((options.offset ?? 0) * 100).toFixed(1)}cm`,
+  ].join(' / ');
+  $('diagnostics').hidden = false;
+}
+
+function saveDiagnostics() {
+  const url = URL.createObjectURL(new Blob([createReport(lastCapture)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `goma-sonar-${lastCapture.info.channel}-${Date.now()}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 function renderCorrections() {
@@ -203,8 +229,12 @@ async function run(correctionOptions, onResult) {
     $('detail').textContent = '解析中…';
     await new Promise((resolve) => setTimeout(resolve)); // 解析の前に画面を更新する
     if (controller.signal.aborted) throw new SonarError('interrupted');
-    const result = analyzeRecording(data.recording, data.sampleRate, { ...params, ...correctionOptions });
+    const options = { ...params, ...correctionOptions };
+    const result = analyzeRecording(data.recording, data.sampleRate, options);
     onResult(result);
+    const info = { demo: isDemo(), channel: settings.channel, volume: settings.volume, mic: data.micSettings ?? null };
+    lastCapture = { recording: data.recording, sampleRate: data.sampleRate, options, info, result };
+    renderDiagnostics();
     if (data.activeProcessing.length) {
       showMessage('マイクの音声処理が無効になっていません',
         `${data.activeProcessing.join('、')}。反射音が消されたり、大きさが変わったりして、測定が不正確になることがあります。Chromeを最新版にするか、別の端末で試してください。`);
@@ -327,6 +357,7 @@ function bindSettings() {
 $('measure').addEventListener('click', () => (running ? running.abort() : measure()));
 $('background').addEventListener('click', measureBackground);
 $('calibrate').addEventListener('click', calibrate);
+$('save-diagnostics').addEventListener('click', saveDiagnostics);
 $('background-clear').addEventListener('click', () => saveCorrection({ background: null, backgroundAt: null }));
 $('offset-clear').addEventListener('click', () => saveCorrection({ offset: null, offsetAt: null, offsetSpacing: null }));
 $('demo').addEventListener('change', () => {

@@ -128,6 +128,9 @@ export async function recordSonar(params, signal, onProgress = () => {}) {
       recording,
       sampleRate,
       activeProcessing: activeProcessing(settings),
+      // 端末を識別できる deviceId などは含めない。
+      micSettings: Object.fromEntries(['echoCancellation', 'noiseSuppression', 'autoGainControl', 'sampleRate', 'channelCount', 'latency']
+        .map((key) => [key, settings[key] ?? null])),
       monoOutput: context.destination.maxChannelCount < 2,
     };
   } finally {

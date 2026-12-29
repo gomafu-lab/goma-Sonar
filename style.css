@@ -60,6 +60,7 @@ progress { width: 100%; accent-color: var(--wave); }
 .threshold-key { border-top: 1px dashed var(--ink-2); }
 .main-key, .candidate-key { width: 10px; height: 10px; border-radius: 50%; background: var(--main); }
 .candidate-key { background: none; border: 2px solid var(--wave); }
+#diagnostics { margin-top: 12px; display: grid; gap: 8px; }
 .readout { min-height: 1.6em; }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
 th, td { text-align: right; padding: 5px 4px; border-top: 1px solid var(--grid); font-weight: 400; }

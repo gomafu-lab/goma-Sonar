@@ -512,6 +512,7 @@ export function analyzeRecording(recording, sampleRate, options = {}) {
     backgroundStale: Boolean(params.background) && !useBackground,
     clippedShots,
     shotsUsed: average.used,
+    directRatio: direct.ratio,
     peak,
   };
 }
