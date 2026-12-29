@@ -25,8 +25,9 @@ const POST_DIRECT = 0.0235;
 const DIRECT_MIN_RATIO = 4; // 直接音 / 背景レベル の下限
 const DIRECT_SEARCH = 0.0015; // 各送信で予測位置の前後を探す幅
 const FIRST_ARRIVAL_RATIO = 0.5; // 最大ピークより前でも、この比以上なら直接音とみなす
-const CANDIDATE_RATIO = 2.5; // 「他の候補」として示す下限 (ピーク / ノイズ)
-const DETECT_RATIO = 4; // 測定値として選ぶ下限 (ピーク / ノイズ)
+const CANDIDATE_RATIO = 2; // 「他の候補」として示す下限 (ピーク / ノイズ)
+const DETECT_RATIO = 3; // 測定値として選ぶ下限 (ピーク / ノイズ)
+const RANDOM_NOISE_MARGIN = 1.4; // 環境ノイズは偶然の山ができやすいので、残響より厳しく見る倍率
 const RANGE_MARGIN = 0.03; // 範囲の端にあるピークを取りこぼさないための余裕(m)
 const DROPOUT_SEARCH = 0.02; // 録音の途切れで時刻がずれた時に、直接音を探し直す幅
 const NEAREST_RATIO = 0.15; // 最強の反射に対し、手前の反射を採用する強さの下限(減衰補正後)
@@ -373,7 +374,7 @@ function isUsableBackground(bg, key, average) {
 // ---------------------------------------------------------------- 反射音
 
 /**
- * 遅れごとのノイズレベル。次のうち最大を採る。
+ * 遅れごとのノイズレベル。次のうち最大を採る。残響以外には RANDOM_NOISE_MARGIN を掛ける。
  *  - 直接音より前の区間のレベル(環境音)
  *  - 送信ごとのばらつきから求めた平均値の誤差
  *  - 前後5msの波形レベルの中央値(残響・雑多な反射)
@@ -395,7 +396,8 @@ function noiseFloor(env, average, sidelobe, sampleRate, bandwidth) {
       ...env.subarray(Math.min(env.length, i + guard + 1), Math.min(env.length, i + guard + width + 1)),
     ];
     out[i] = Math.max(
-      MIN_RELATIVE_LEVEL, quiet, standardError[i], median(around), sidelobe ? sidelobe[i] : 0,
+      median(around),
+      RANDOM_NOISE_MARGIN * Math.max(MIN_RELATIVE_LEVEL, quiet, standardError[i], sidelobe ? sidelobe[i] : 0),
     );
   }
   return out;
@@ -421,7 +423,7 @@ function selectMain(strong) {
  * 手前を選ぶ方式では誤りの根拠にならないため、減点しない。
  */
 function scoreConfidence(snr, usedFraction) {
-  const strength = Math.min(1, Math.max(0, (20 * Math.log10(snr) - 6) / 16));
+  const strength = Math.min(1, Math.max(0, (20 * Math.log10(snr) - 1.5) / 20));
   return Math.round(100 * strength * Math.min(1, 0.5 + 0.625 * usedFraction));
 }
 
