@@ -4,6 +4,7 @@ import { simulateRecording } from './simulate.js';
 import { DEFAULT_SETTINGS, createStore } from './storage.js';
 import { drawChart } from './chart.js';
 import { createReport } from './diagnostics.js';
+import { setSeal } from './seal.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -26,6 +27,8 @@ const DEMO_NOISE = [['なし', 0], ['小', 0.002], ['中', 0.008], ['大', 0.04]
 /** デモで常に存在する、端末自身の響き。背景測定の効果を確かめられる。 */
 const DEMO_CLUTTER = [{ delay: 0.0032, amplitude: 0.002 }];
 const MAX_OFFSET = 0.3;
+/** この信頼度(%)未満なら、ごまちゃんが測り直しを勧める。 */
+const SURE_CONFIDENCE = 60;
 
 let storage = null;
 try { storage = window.localStorage; } catch { /* 保存できないだけで、測定はできる */ }
@@ -95,9 +98,11 @@ function drawResult() {
 function showResult(result) {
   lastResult = result;
   if (result.status === 'ok') {
+    setSeal(result.confidence >= SURE_CONFIDENCE ? 'happy' : 'unsure');
     showDistance(Math.round(result.distance * 100), ' cm', result.confidence,
       `${result.shotsUsed}回分を平均${result.backgroundUsed ? '・背景を差し引き済み' : '・背景の差し引きなし'}`);
   } else {
+    setSeal(result.status === 'low-confidence' ? 'puzzled' : 'trouble');
     showDistance('測定できません', '', result.confidence,
       result.status === 'low-confidence'
         ? '0.3〜3mに、はっきりした反射がありません。硬く平らな壁の正面に向け、静かな場所で測ってください。'
@@ -224,6 +229,7 @@ async function run(correctionOptions, onResult) {
   const controller = new AbortController();
   setRunning(controller);
   clearResult('測定中… スマホを動かさないでください。');
+  setSeal('measuring');
   try {
     const data = await acquire(params, controller.signal);
     $('detail').textContent = '解析中…';
@@ -244,6 +250,7 @@ async function run(correctionOptions, onResult) {
     }
   } catch (error) {
     clearResult('測定できませんでした。');
+    setSeal(error.code === 'interrupted' ? 'stopped' : 'trouble');
     if (error instanceof SonarError && HELP[error.code]) showError(error.code);
     else if (error instanceof SonarError) showMessage('設定を確認してください', error.message, true);
     else {
@@ -282,6 +289,7 @@ function measureBackground() {
     lastResult = result;
     drawResult();
     const saved = saveCorrection({ background: createBackground(result), backgroundAt: Date.now() });
+    setSeal(saved ? 'background' : 'trouble');
     showDistance('--', ' cm', null, saved ? '背景を保存しました。壁に向けて測定してください。' : '背景を保存できませんでした。');
     if (result.status === 'ok') {
       showMessage('背景に強い反射があります',
@@ -312,6 +320,7 @@ function calibrate() {
     }
     const offset = known - result.distance;
     if (saveCorrection({ offset, offsetSpacing: spacing(), offsetAt: Date.now() })) {
+      setSeal('calibrated');
       $('detail').textContent = `補正前の測定値です。ずれ ${offset >= 0 ? '+' : ''}${(offset * 100).toFixed(1)}cm を保存しました。`;
     }
   });
@@ -363,6 +372,7 @@ $('offset-clear').addEventListener('click', () => saveCorrection({ offset: null,
 $('demo').addEventListener('change', () => {
   $('messages').replaceChildren();
   clearResult(isDemo() ? '疑似データで測定を試せます。' : 'スマホを壁の正面に向けて、下のボタンを押してください。');
+  setSeal(isDemo() ? 'demo' : 'idle');
   renderDemo();
   renderCorrections();
 });
@@ -377,8 +387,10 @@ window.addEventListener('resize', drawResult);
 renderSettings();
 renderDemo();
 drawResult();
+setSeal('idle');
 const reason = unsupportedReason();
 if (reason) {
+  setSeal('trouble');
   showError(reason);
   showMessage('デモモードは使えます', '右上の「デモモード」で、疑似データによる動作を確認できます。');
 }

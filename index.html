@@ -6,7 +6,11 @@
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="スマホのスピーカーとマイクで、壁までのおおよその距離を測ります。">
   <title>ごまソナー距離計</title>
-  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#2370cd">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="js/app.js"></script>
 </head>
@@ -27,6 +31,31 @@
     </section>
 
     <section class="card result" aria-live="polite">
+      <div class="seal-row" aria-hidden="true">
+        <svg id="seal" data-mood="idle" viewBox="0 0 160 124">
+          <g class="waves"><circle cx="80" cy="66" r="50"/><circle cx="80" cy="66" r="50"/><circle cx="80" cy="66" r="50"/></g>
+          <g class="body">
+            <path class="fur" d="M28 104c-12-2-20 2-24 10 10 5 22 4 30-1zM132 104c12-2 20 2 24 10-10 5-22 4-30-1z"/>
+            <path class="fur" d="M80 48c-34 0-54 28-54 54 0 14 20 18 54 18s54-4 54-18c0-26-20-54-54-54z"/>
+            <path class="fur" d="M46 98c-10 2-18 10-18 18 10 4 22-1 26-9zM114 98c10 2 18 10 18 18-10 4-22-1-26-9z"/>
+            <g class="spots"><ellipse cx="66" cy="110" rx="4" ry="3"/><ellipse cx="82" cy="113" rx="3" ry="2"/><ellipse cx="96" cy="109" rx="4" ry="3"/></g>
+          </g>
+          <g class="head">
+            <ellipse class="fur" cx="80" cy="54" rx="48" ry="42"/>
+            <g class="spots"><ellipse cx="80" cy="19" rx="5" ry="3.5"/><ellipse cx="65" cy="24" rx="4" ry="3"/><ellipse cx="96" cy="24" rx="4" ry="3"/><ellipse cx="74" cy="30" rx="2.6" ry="2"/><ellipse cx="88" cy="31" rx="3" ry="2"/><ellipse cx="38" cy="46" rx="3" ry="4"/><ellipse cx="122" cy="46" rx="3" ry="4"/></g>
+            <g class="cheeks"><ellipse cx="46" cy="67" rx="7" ry="4.5"/><ellipse cx="114" cy="67" rx="7" ry="4.5"/></g>
+            <g class="eyes-open"><circle cx="59" cy="52" r="8.5"/><circle cx="101" cy="52" r="8.5"/><g class="shine"><circle cx="62" cy="49" r="3"/><circle cx="104" cy="49" r="3"/></g></g>
+            <path class="eyes-happy" d="M50 55q9-11 18 0M92 55q9-11 18 0"/>
+            <path class="brows" d="M51 39l13-3M97 34l13 7"/>
+            <path class="mouth-open" d="M73 79h14q0 13-7 13t-7-13z"/>
+            <g class="muzzle"><ellipse cx="71" cy="72" rx="11" ry="8.5"/><ellipse cx="89" cy="72" rx="11" ry="8.5"/></g>
+            <ellipse class="nose" cx="80" cy="65" rx="6" ry="4.4"/>
+            <path class="whiskers" d="M62 71l-17-2M62 75l-16 3M98 71l17-2M98 75l16 3"/>
+          </g>
+          <text class="question" x="136" y="30">?</text>
+        </svg>
+        <p id="seal-line" class="bubble"></p>
+      </div>
       <p id="distance" class="distance"><span id="distance-value">--</span><span id="distance-unit"> cm</span></p>
       <p class="confidence">信頼度 <strong id="confidence">--</strong></p>
       <div class="meter" aria-hidden="true"><div id="confidence-bar"></div></div>

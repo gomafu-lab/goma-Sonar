@@ -23,13 +23,46 @@ h3 { margin-top: 16px; }
 p { margin: 0; }
 .card { background: var(--surface); border-radius: 14px; padding: 14px; }
 .hint { color: var(--ink-2); font-size: .85rem; }
-.result { text-align: center; }
+.result { text-align: center; overflow: hidden; }
 .distance { font-size: 4.6rem; font-weight: 700; line-height: 1.15; }
 .distance #distance-unit { font-size: 1.5rem; font-weight: 500; }
 .distance.unmeasurable { font-size: 2rem; line-height: 2.65; }
 .confidence strong { font-size: 1.2rem; }
 .meter { height: 6px; border-radius: 3px; background: var(--grid); margin: 6px auto 10px; max-width: 240px; overflow: hidden; }
 .meter div { height: 100%; width: 0; background: var(--wave); }
+
+.seal-row { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 4px; }
+#seal { width: 124px; flex: none; overflow: visible; }
+.bubble { position: relative; background: var(--page); border-radius: 14px; padding: 10px 14px; font-size: .88rem; line-height: 1.5; text-align: left; white-space: pre-line; min-width: 9.5em; }
+.bubble::before { content: ""; position: absolute; left: -8px; top: 50%; margin-top: -7px; border: solid transparent; border-width: 7px 9px 7px 0; border-right-color: var(--page); }
+#seal .fur { fill: #f4f7fa; stroke: #a9b6c2; stroke-width: 1.5; }
+#seal .spots { fill: #8a99a8; }
+#seal .cheeks { fill: #ffb3bd; }
+#seal .eyes-open, #seal .nose { fill: #1c232b; }
+#seal .shine { fill: #fff; }
+#seal .eyes-happy, #seal .brows { fill: none; stroke: #1c232b; stroke-width: 3.5; stroke-linecap: round; }
+#seal .brows { stroke-width: 2.5; }
+#seal .muzzle { fill: #fff; stroke: #c3ced8; stroke-width: 1.5; }
+#seal .mouth-open { fill: #d9606e; }
+#seal .whiskers { fill: none; stroke: #a9b6c2; stroke-width: 1.5; stroke-linecap: round; }
+#seal .question { fill: var(--wave); font-size: 30px; font-weight: 700; }
+#seal .waves circle { fill: none; stroke: var(--wave); stroke-width: 2; opacity: 0; transform-origin: 80px 66px; }
+#seal .head { transform-origin: 80px 90px; transition: transform .3s; }
+#seal:not([data-mood=happy]) .eyes-happy, #seal[data-mood=happy] .eyes-open,
+#seal:not([data-mood=puzzled]) :is(.brows, .question),
+#seal:not([data-mood=happy], [data-mood=measuring]) .mouth-open { display: none; }
+#seal[data-mood=puzzled] .head { transform: rotate(-11deg); }
+#seal[data-mood=measuring] .waves circle { animation: ping 1.8s linear infinite; }
+#seal[data-mood=measuring] .waves circle:nth-child(2) { animation-delay: .6s; }
+#seal[data-mood=measuring] .waves circle:nth-child(3) { animation-delay: 1.2s; }
+#seal[data-mood=happy] { animation: hop .45s ease-out 2; }
+@keyframes ping { from { transform: scale(.9); opacity: .8; } to { transform: scale(1.75); opacity: 0; } }
+@keyframes hop { 50% { transform: translateY(-9px); } }
+@media (prefers-reduced-motion: reduce) {
+  #seal, #seal .waves circle { animation: none !important; }
+  #seal[data-mood=measuring] .waves circle { opacity: .5; transform: scale(1.15); }
+  #seal .head { transition: none; }
+}
 
 button { font: inherit; min-height: 48px; padding: 8px 16px; border: 1px solid var(--axis); border-radius: 12px; background: transparent; color: var(--ink); touch-action: manipulation; }
 button:disabled { opacity: .5; }

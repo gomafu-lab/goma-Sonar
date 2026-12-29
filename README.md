@@ -75,6 +75,7 @@ npm start   # http://localhost:8000 で起動(Python 3が必要)
 | `js/simulate.js` | 疑似録音の合成(テストとデモで共用) |
 | `js/audio.js`, `js/recorder-worklet.js` | 再生、録音、停止処理 |
 | `js/storage.js` | 設定と補正値の保存 |
+| `js/seal.js`, `icons/` | ごまちゃん(ごまふあざらし)の表情とアイコン |
 | `js/diagnostics.js` | 診断データの書き出し |
 | `js/chart.js`, `js/app.js` | グラフと画面 |
 | `tests/` | 0.5m・1m・2mの測定、壁なし、騒音、音割れなどのテスト |
