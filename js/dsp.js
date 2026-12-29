@@ -416,11 +416,13 @@ function selectMain(strong) {
     .reduce((a, f) => (!a || f.amplitude > a.amplitude ? f : a), null);
 }
 
-function scoreConfidence(snr, rivalRatio, usedFraction) {
+/**
+ * ピークとノイズの比から信頼度(%)を出す。壁より後に強い反射が届くのは室内では普通で、
+ * 手前を選ぶ方式では誤りの根拠にならないため、減点しない。
+ */
+function scoreConfidence(snr, usedFraction) {
   const strength = Math.min(1, Math.max(0, (20 * Math.log10(snr) - 6) / 16));
-  // 壁より後に強い反射が届くのは室内では普通なので、下げ幅は小さくする。
-  const ambiguity = 1 - 0.2 * Math.min(1, Math.max(0, (rivalRatio - 0.6) / 0.4));
-  return Math.round(100 * strength * ambiguity * Math.min(1, 0.5 + 0.625 * usedFraction));
+  return Math.round(100 * strength * Math.min(1, 0.5 + 0.625 * usedFraction));
 }
 
 /**
@@ -518,8 +520,7 @@ export function analyzeRecording(recording, sampleRate, options = {}) {
   const strong = found.filter((f) => f.snr >= DETECT_RATIO);
   const main = selectMain(strong);
   if (main) {
-    const rival = strong.find((f) => Math.abs(f.distance - main.distance) > CLUSTER_WIDTH);
-    main.confidence = scoreConfidence(main.snr, rival ? rival.amplitude / main.amplitude : 0, average.used / repeats);
+    main.confidence = scoreConfidence(main.snr, average.used / repeats);
   }
   const ok = Boolean(main) && main.confidence >= MIN_CONFIDENCE;
   return {
