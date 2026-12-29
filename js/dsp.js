@@ -28,6 +28,9 @@ const FIRST_ARRIVAL_RATIO = 0.5; // 最大ピークより前でも、この比�
 const CANDIDATE_RATIO = 2.5; // 「他の候補」として示す下限 (ピーク / ノイズ)
 const DETECT_RATIO = 4; // 測定値として選ぶ下限 (ピーク / ノイズ)
 const RANGE_MARGIN = 0.03; // 範囲の端にあるピークを取りこぼさないための余裕(m)
+const DROPOUT_SEARCH = 0.02; // 録音の途切れで時刻がずれた時に、直接音を探し直す幅
+const NEAREST_RATIO = 0.15; // 最強の反射に対し、手前の反射を採用する強さの下限(減衰補正後)
+const CLUSTER_WIDTH = 0.2; // 1つの面からの反射とみなす幅(m)
 const MIN_RELATIVE_LEVEL = 1e-4; // 直接音比 -80dB。これより下は計算誤差とみなす
 
 // ---------------------------------------------------------------- 物理式
@@ -230,10 +233,19 @@ export function detectDirectSounds(env, sampleRate, { interval, repeats }) {
 
   const typical = at(first);
   const half = Math.round(DIRECT_SEARCH * sampleRate);
+  const wide = Math.round(DROPOUT_SEARCH * sampleRate);
   const peaks = [];
   for (let c = first; c < env.length; c += period) {
     if (c - half < 1 || c + half > env.length - 2) continue;
-    const i = argmax(env, c - half, c + half);
+    let i = argmax(env, c - half, c + half);
+    if (env[i] < typical * 0.5) {
+      // 録音が途切れると以後の時刻がずれる。近くに同程度のピークがあれば、そこから追い直す。
+      const moved = argmax(env, Math.max(1, c - wide), Math.min(env.length - 2, c + wide));
+      if (env[moved] >= typical * 0.7 && env[moved] <= typical * 1.5) {
+        i = moved;
+        c = moved;
+      }
+    }
     peaks.push({ index: refinePeak(env, i), amplitude: env[i] });
   }
 
@@ -364,35 +376,50 @@ function isUsableBackground(bg, key, average) {
  * 遅れごとのノイズレベル。次のうち最大を採る。
  *  - 直接音より前の区間のレベル(環境音)
  *  - 送信ごとのばらつきから求めた平均値の誤差
- *  - その前後の波形レベル(残響・雑多な反射)
+ *  - 前後5msの波形レベルの中央値(残響・雑多な反射)
  *  - 直接音自身の相関サイドローブ(背景を差し引いていない場合)
+ * 実際の壁の反射は、机や体を回り込む音も重なって幅が30cm程度になる。
+ * 反射自身をノイズに数えないよう、すぐ近くは除き、広い範囲の中央値を使う。
  */
 function noiseFloor(env, average, sidelobe, sampleRate, bandwidth) {
   const { pre, standardError } = average;
   const lobe = Math.ceil((2 / bandwidth) * sampleRate);
   const quiet = median(env.subarray(0, Math.max(1, pre - 2 * lobe)));
-  const guard = Math.ceil((1.5 / bandwidth) * sampleRate) + 2;
-  const width = Math.max(guard, Math.round(0.0015 * sampleRate));
-  const first = pre + lobe;
+  const guard = Math.max(Math.ceil((1.5 / bandwidth) * sampleRate), Math.round(0.0009 * sampleRate));
+  const width = Math.round(0.005 * sampleRate);
+  const first = pre + Math.max(lobe, Math.round(0.0013 * sampleRate));
   const out = new Float64Array(env.length);
-  for (let i = first; i < env.length; i++) {
-    const left = env.subarray(Math.max(first, i - guard - width), Math.max(first, i - guard));
-    const right = env.subarray(Math.min(env.length, i + guard + 1), Math.min(env.length, i + guard + width + 1));
+  for (let i = pre + lobe; i < env.length; i++) {
+    const around = [
+      ...env.subarray(Math.max(first, i - guard - width), Math.max(first, i - guard)),
+      ...env.subarray(Math.min(env.length, i + guard + 1), Math.min(env.length, i + guard + width + 1)),
+    ];
     out[i] = Math.max(
-      MIN_RELATIVE_LEVEL,
-      quiet,
-      standardError[i],
-      left.length >= width / 3 ? median(left) : 0,
-      right.length >= width / 3 ? median(right) : 0,
-      sidelobe ? sidelobe[i] : 0,
+      MIN_RELATIVE_LEVEL, quiet, standardError[i], median(around), sidelobe ? sidelobe[i] : 0,
     );
   }
   return out;
 }
 
+/**
+ * 候補から測定対象を選ぶ。strong の amplitude は減衰補正済み。
+ * 平らな壁なら補正後の強さは距離によらずほぼ一定だが、室内では床と天井の間などを
+ * 通った遠回りの音が、それより強く届くことがある。そこで最強の反射ではなく、
+ * 最強の NEAREST_RATIO 倍以上ある反射のうち最も手前のまとまりを採る。
+ */
+function selectMain(strong) {
+  const best = Math.max(0, ...strong.map((f) => f.amplitude));
+  const eligible = strong.filter((f) => f.amplitude >= best * NEAREST_RATIO);
+  const nearest = Math.min(...eligible.map((f) => f.distance));
+  return eligible
+    .filter((f) => f.distance <= nearest + CLUSTER_WIDTH)
+    .reduce((a, f) => (!a || f.amplitude > a.amplitude ? f : a), null);
+}
+
 function scoreConfidence(snr, rivalRatio, usedFraction) {
-  const strength = Math.min(1, Math.max(0, (20 * Math.log10(snr) - 8) / 16));
-  const ambiguity = 1 - 0.4 * Math.min(1, Math.max(0, (rivalRatio - 0.6) / 0.4));
+  const strength = Math.min(1, Math.max(0, (20 * Math.log10(snr) - 6) / 16));
+  // 壁より後に強い反射が届くのは室内では普通なので、下げ幅は小さくする。
+  const ambiguity = 1 - 0.2 * Math.min(1, Math.max(0, (rivalRatio - 0.6) / 0.4));
   return Math.round(100 * strength * ambiguity * Math.min(1, 0.5 + 0.625 * usedFraction));
 }
 
@@ -489,13 +516,9 @@ export function analyzeRecording(recording, sampleRate, options = {}) {
   }, []);
 
   const strong = found.filter((f) => f.snr >= DETECT_RATIO);
-  let main = strong[0] ?? null;
+  const main = selectMain(strong);
   if (main) {
-    // 壁との間を2往復した音は約2倍の距離に出る。手前に相応の反射があればそちらを採る。
-    const isDouble = (near, far) => Math.abs(far.distance - 2 * near.distance) < 0.08;
-    const nearer = strong.find((f) => isDouble(f, main) && f.amplitude >= main.amplitude * 0.5);
-    if (nearer) main = nearer;
-    const rival = strong.find((f) => f !== main && !isDouble(main, f));
+    const rival = strong.find((f) => Math.abs(f.distance - main.distance) > CLUSTER_WIDTH);
     main.confidence = scoreConfidence(main.snr, rival ? rival.amplitude / main.amplitude : 0, average.used / repeats);
   }
   const ok = Boolean(main) && main.confidence >= MIN_CONFIDENCE;

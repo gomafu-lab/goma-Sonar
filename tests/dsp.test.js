@@ -109,13 +109,38 @@ test('ノイズが増えると信頼度が下がり、最後は距離を出さ�
 });
 
 test('減衰を補正し、近くの弱い反射より遠くの壁を選ぶ', () => {
-  // 生の振幅では手前の小さな物の方が大きいが、距離を考えると壁の方が強い反射。
+  // 生の振幅では手前の小さな物の方が大きいが、距離を考えると壁の方がずっと強い反射。
   const spacing = 0.02;
-  const wall = (0.9 * spacing) / 4;
-  const delay = delayFromDistance(0.5, speedOfSound(20), spacing);
-  const result = measure({ distance: 2, noise: 0.0005, clutter: [{ delay, amplitude: wall * 1.5 }] });
-  assertDistance(result, 2);
-  assert.ok(result.candidates.some((c) => Math.abs(c.distance - 0.5) < 0.02), '手前の物も候補に出る');
+  const wall = (0.9 * spacing) / (2 * 2.9);
+  const delay = delayFromDistance(0.35, speedOfSound(20), spacing);
+  const result = measure({ distance: 2.9, noise: 0.0003, clutter: [{ delay, amplitude: wall * 1.1 }] });
+  assertDistance(result, 2.9);
+  assert.ok(result.candidates.some((c) => Math.abs(c.distance - 0.35) < 0.02), '手前の物も候補に出る');
+});
+
+// OPPO Reno13 A の録音から読み取った反射 [見かけの距離(m), 直接音比(dB)]。
+// 壁より後に届く部屋の反射の方が、減衰を補正すると強い。
+const REAL_ROOMS = {
+  '50cm': { wall: 0.52, echoes: [[0.41, -20.7], [0.52, -19.5], [0.67, -23.5], [1.1, -30.6], [1.33, -24.1], [2.04, -27.9], [2.23, -31.7], [2.6, -20.6]] },
+  '1m': { wall: 0.86, echoes: [[0.86, -24.2], [1.05, -33.2], [1.47, -34.7], [1.79, -21.7], [1.93, -21.8], [2.11, -30.2], [2.57, -31.1], [2.7, -24.9]] },
+};
+for (const [name, { wall, echoes }] of Object.entries(REAL_ROOMS)) {
+  test(`実機の${name}の録音と同じ反射の並びから、手前の壁を選ぶ`, () => {
+    const c = speedOfSound(20);
+    const clutter = echoes.map(([d, db]) => ({ delay: delayFromDistance(d, c, 0.02), amplitude: 10 ** (db / 20) }));
+    assertDistance(measure({ distance: null, clutter }), wall, 0.04);
+  });
+}
+
+test('録音が途中で3ms飛んでも、残りの送信を使える', () => {
+  const source = simulateRecording({ distance: 1 });
+  const cut = Math.round((0.3137 + 1.35) * 48000);
+  const recording = new Float32Array(source.length + 144);
+  recording.set(source.subarray(0, cut));
+  recording.set(source.subarray(cut), cut + 144);
+  const result = analyzeRecording(recording, 48000);
+  assertDistance(result, 1);
+  assert.ok(result.shotsUsed >= 19, `${result.shotsUsed}回`);
 });
 
 test('2往復した音ではなく、手前の壁を選ぶ', () => {

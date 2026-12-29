@@ -24,7 +24,7 @@ const HELP = {
 
 const DEMO_NOISE = [['なし', 0], ['小', 0.002], ['中', 0.008], ['大', 0.04]];
 /** デモで常に存在する、端末自身の響き。背景測定の効果を確かめられる。 */
-const DEMO_CLUTTER = [{ delay: 0.0032, amplitude: 0.008 }, { delay: 0.0061, amplitude: 0.003 }];
+const DEMO_CLUTTER = [{ delay: 0.0032, amplitude: 0.002 }];
 const MAX_OFFSET = 0.3;
 
 let storage = null;
