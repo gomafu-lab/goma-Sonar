@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="スマホのスピーカーとマイクで、壁までのおおよその距離を測ります。">
+  <title>音ソナー距離計</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>音ソナー距離計</h1>
+      <label class="switch"><input type="checkbox" id="demo"> デモモード</label>
+    </header>
+
+    <section id="demo-panel" class="card" hidden>
+      <p class="hint">合成した疑似データを解析します。音は鳴らず、マイクも使いません。端末自身の響き(約56cmに見える反射)も混ぜてあり、「壁なし」で背景測定をすると消せます。</p>
+      <label class="field">壁までの距離 <output id="demo-distance-out"></output>
+        <input type="range" id="demo-distance" min="30" max="300" step="5" value="100"></label>
+      <label class="field">周囲の騒音 <output id="demo-noise-out"></output>
+        <input type="range" id="demo-noise" min="0" max="3" step="1" value="1"></label>
+      <label class="check"><input type="checkbox" id="demo-no-wall"> 壁なし(背景測定・検出なしの確認用)</label>
+    </section>
+
+    <section class="card result" aria-live="polite">
+      <p id="distance" class="distance"><span id="distance-value">--</span><span id="distance-unit"> cm</span></p>
+      <p class="confidence">信頼度 <strong id="confidence">--</strong></p>
+      <div class="meter" aria-hidden="true"><div id="confidence-bar"></div></div>
+      <p id="detail" class="hint">スマホを壁の正面に向けて、下のボタンを押してください。</p>
+    </section>
+
+    <button type="button" id="measure" class="primary">測定する</button>
+    <progress id="progress" max="1" value="0" aria-label="測定の進み具合" hidden></progress>
+
+    <div id="messages" role="alert"></div>
+
+    <section class="card">
+      <h2>反射波形</h2>
+      <p class="hint">距離による減衰を補正した、反射の強さ</p>
+      <svg id="chart" role="img" aria-label="横軸を距離にした反射波形グラフ。検出値と候補は下の表にもあります。"></svg>
+      <p class="legend">
+        <span><i class="key wave-key"></i>反射の強さ</span>
+        <span><i class="key threshold-key"></i>検出しきい値</span>
+        <span><i class="key main-key"></i>測定値</span>
+        <span><i class="key candidate-key"></i>他の候補</span>
+      </p>
+      <p id="readout" class="hint readout"></p>
+      <table id="peaks" hidden>
+        <thead><tr><th>種類</th><th>距離</th><th>ノイズ比</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <details class="card" id="settings">
+      <summary>設定</summary>
+      <fieldset class="channels">
+        <legend>音を出すスピーカー</legend>
+        <label><input type="radio" name="channel" value="left"> 左</label>
+        <label><input type="radio" name="channel" value="right"> 右</label>
+      </fieldset>
+      <label class="field">音量 <output id="volume-out"></output>
+        <input type="range" id="volume" min="1" max="100" step="1"></label>
+      <p class="hint">実際の大きさは、端末のメディア音量にも左右されます。耳に近づけて使わないでください。</p>
+      <div class="grid2">
+        <label>気温 (℃)<input type="number" id="temperature" inputmode="decimal" min="-20" max="50" step="any"></label>
+        <label>チャープ長 (ms)<input type="number" id="chirp" inputmode="decimal" min="2" max="20" step="any"></label>
+        <label>下限周波数 (Hz)<input type="number" id="f0" inputmode="numeric" min="500" step="any"></label>
+        <label>上限周波数 (Hz)<input type="number" id="f1" inputmode="numeric" min="2500" step="any"></label>
+      </div>
+      <label class="stack"><span>スピーカーとマイクの間隔 (cm)<span id="spacing-side"></span></span>
+        <input type="number" id="spacing" inputmode="decimal" min="0" max="30" step="any"></label>
+      <p class="hint">実際に音が出る穴と、マイクの穴の間を定規で測って入れてください。左右別に保存されます。</p>
+      <p id="settings-error" class="error-text" role="alert"></p>
+      <button type="button" id="reset">設定を初期値に戻す</button>
+    </details>
+
+    <details class="card" id="corrections">
+      <summary>補正 <span id="correction-side"></span></summary>
+      <h3>背景測定</h3>
+      <p class="hint">3m以上何もない広い方向へ向けて測ります。端末自身の響きなどが、以後の測定から差し引かれます。</p>
+      <p id="background-state" class="state"></p>
+      <div class="row"><button type="button" id="background">背景を測定</button><button type="button" id="background-clear">削除</button></div>
+      <h3>距離補正</h3>
+      <p class="hint">距離の分かっている壁に向けて測ります。ずれが保存され、以後の測定値に加わります。</p>
+      <label class="stack"><span>実際の距離 (cm)</span><input type="number" id="known" inputmode="decimal" min="30" max="300" step="any" value="100"></label>
+      <p id="offset-state" class="state"></p>
+      <div class="row"><button type="button" id="calibrate">距離補正を実行</button><button type="button" id="offset-clear">削除</button></div>
+    </details>
+  </main>
+</body>
+</html>
